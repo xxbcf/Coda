@@ -217,21 +217,35 @@ struct CustomAudioSource: AudioSource {
         return score
     }
 
-    /// Loads every script once (in parallel) and works out the tiers each
-    /// entry asks; a script that fails to load, or a platform it does not
-    /// serve, answers no round.
+    /// Loads every script once and works out the tiers each entry asks; a
+    /// script that fails to load, or a platform it does not serve, answers no
+    /// round.
+    ///
+    /// At most two scripts load at a time. Each load builds its own JavaScript
+    /// VM, and three or more of those started together take the whole app down
+    /// (the crash lands in the task group that collects the loads), so the
+    /// scripts go in pairs instead of all at once.
     private static func prepare(_ states: [EntryState], goal: QualityRace.Goal, store: CustomSourceStore) async {
         let scripts = Array(Set(states.map(\.entry.scriptID)))
-        let loaded: [String: Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>] = await withTaskGroup(
-            of: (String, Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>).self) { group in
-            for id in scripts {
-                group.addTask {
-                    do { return (id, .success(try await store.runtime(for: id))) } catch { return (id, .failure(error)) }
+        var loaded: [String: Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>] = [:]
+        var index = 0
+        while index < scripts.count {
+            let batch = Array(scripts[index..<min(index + 2, scripts.count)])
+            let results: [(String, Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>)] =
+                await withTaskGroup(
+                    of: (String, Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>).self) { group in
+                    for id in batch {
+                        group.addTask {
+                            do { return (id, .success(try await store.runtime(for: id))) }
+                            catch { return (id, .failure(error)) }
+                        }
+                    }
+                    var answers: [(String, Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>)] = []
+                    for await answer in group { answers.append(answer) }
+                    return answers
                 }
-            }
-            var loaded: [String: Result<(LXScriptRuntime, LXScriptRuntime.Capabilities), Error>] = [:]
-            for await (id, result) in group { loaded[id] = result }
-            return loaded
+            for (id, result) in results { loaded[id] = result }
+            index += 2
         }
         for state in states {
             switch loaded[state.entry.scriptID] {
