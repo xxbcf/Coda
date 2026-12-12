@@ -218,11 +218,6 @@ private struct GeneralSettingsPage: View {
                     toggle("摇一摇切换横竖屏", detail: "开启系统竖排方向锁定时也可切换", isOn: $settings.shakeToRotate)
                 }
             }
-            Section {
-                toggle("锁屏歌词", detail: "标题行显示正在唱的歌词，第二行显示「歌名 - 歌手」", isOn: $settings.lockScreenLyrics)
-            } footer: {
-                Text("歌词取自 App 内已加载的歌词；没有歌词时仍显示歌名。")
-            }
         }
         .settingsPageTitle("通用")
         #endif
