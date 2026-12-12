@@ -219,7 +219,7 @@ private struct GeneralSettingsPage: View {
                 }
             }
             Section {
-                toggle("锁屏歌词", detail: "把正在唱的那句歌词显示在锁屏、控制中心和车机的标题位置", isOn: $settings.lockScreenLyrics)
+                toggle("锁屏歌词", detail: "标题行显示正在唱的歌词，第二行显示「歌名 - 歌手」", isOn: $settings.lockScreenLyrics)
             } footer: {
                 Text("歌词取自 App 内已加载的歌词；没有歌词时仍显示歌名。")
             }
