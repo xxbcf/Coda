@@ -50,6 +50,13 @@ final class LXScriptRuntime: @unchecked Sendable {
     var onUpdateNotice: (@Sendable (UpdateNotice) -> Void)?
 
     private let queue = DispatchQueue(label: "wow.caicai.coda.custom-source")
+
+    /// Every script builds and evaluates its own JavaScript VM here, one after
+    /// another. The work itself is short (milliseconds), but several VMs built
+    /// at the same moment take the app down inside the task group that
+    /// collects the loads, so the heavy part is serialised across runtimes
+    /// while the network half of the init still runs in parallel.
+    private static let building = DispatchQueue(label: "wow.caicai.coda.js-build")
     private let session: URLSession
     private let key = UUID().uuidString
     private var context: JSContext?
@@ -78,28 +85,34 @@ final class LXScriptRuntime: @unchecked Sendable {
     func load(script: String, info: [String: String]) async throws -> Capabilities {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Capabilities, Error>) in
             queue.async { [self] in
-                guard let context = JSContext(virtualMachine: JSVirtualMachine()) else {
-                    continuation.resume(throwing: RuntimeError.unavailable)
-                    return
+                var failure: Error?
+                Self.building.sync {
+                    guard let context = JSContext(virtualMachine: JSVirtualMachine()) else {
+                        failure = RuntimeError.unavailable
+                        return
+                    }
+                    context.name = "Coda custom source: \(name)"
+                    context.exceptionHandler = { [name, weak context] _, exception in
+                        // Keep it readable through `context.exception`, like the default handler.
+                        context?.exception = exception
+                        Self.log.error("script=\(name, privacy: .public) exception=\(exception?.toString() ?? "", privacy: .public)")
+                    }
+                    self.context = context
+                    initContinuation = continuation
+                    installHost(in: context)
+                    context.evaluateScript(LXHostPreload.script)
+                    context.objectForKeyedSubscript("__coda_setup__")?.call(withArguments: [key, info])
+                    if let error = takeException(context) {
+                        finishInit(.failure(RuntimeError.script(String(localized: "运行环境初始化失败：\(error)"))))
+                        return
+                    }
+                    context.evaluateScript(script)
+                    if let error = takeException(context) {
+                        finishInit(.failure(RuntimeError.script(String(localized: "脚本错误：\(error)"))))
+                    }
                 }
-                context.name = "Coda custom source: \(name)"
-                context.exceptionHandler = { [name, weak context] _, exception in
-                    // Keep it readable through `context.exception`, like the default handler.
-                    context?.exception = exception
-                    Self.log.error("script=\(name, privacy: .public) exception=\(exception?.toString() ?? "", privacy: .public)")
-                }
-                self.context = context
-                initContinuation = continuation
-                installHost(in: context)
-                context.evaluateScript(LXHostPreload.script)
-                context.objectForKeyedSubscript("__coda_setup__")?.call(withArguments: [key, info])
-                if let error = takeException(context) {
-                    finishInit(.failure(RuntimeError.script(String(localized: "运行环境初始化失败：\(error)"))))
-                    return
-                }
-                context.evaluateScript(script)
-                if let error = takeException(context) {
-                    finishInit(.failure(RuntimeError.script(String(localized: "脚本错误：\(error)"))))
+                if let failure {
+                    finishInit(.failure(failure))
                     return
                 }
                 queue.asyncAfter(deadline: .now() + Self.initTimeout) { [weak self] in
