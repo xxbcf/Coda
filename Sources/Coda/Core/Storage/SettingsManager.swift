@@ -242,6 +242,7 @@ final class SettingsManager: ObservableObject {
         static let keepNowPlayingAwake = "settings.keepNowPlayingAwake"
         static let mixWithOtherApps = "settings.mixWithOtherApps"
         static let shakeToRotate = "settings.shakeToRotate"
+        static let lockScreenLyrics = "settings.lockScreenLyrics"
         #endif
         static let desktopLyricsCentered = "settings.desktopLyricsCentered"
         static let wideCoverFlowEnabled = "settings.wideCoverFlowEnabled"
@@ -476,6 +477,18 @@ final class SettingsManager: ObservableObject {
     @Published var shakeToRotate: Bool {
         didSet { RunLog.setting("摇一摇切换横竖屏", oldValue, shakeToRotate); UserDefaults.standard.set(shakeToRotate, forKey: Keys.shakeToRotate) }
     }
+
+    /// Show the current lyric line on the lock screen (and CarPlay / Control
+    /// Center) by replacing the song title with the line that is being sung.
+    /// iOS has no public API that scrolls lyrics on the lock screen, so the
+    /// artist line keeps the real artist and the title line carries the lyric.
+    @Published var lockScreenLyrics: Bool {
+        didSet {
+            RunLog.setting("锁屏歌词", oldValue, lockScreenLyrics)
+            UserDefaults.standard.set(lockScreenLyrics, forKey: Keys.lockScreenLyrics)
+            if !lockScreenLyrics { NowPlayingManager.shared.clearLockScreenLyric() }
+        }
+    }
     #endif
 
     /// Lock the desktop-lyrics capsule to the horizontal centre of the screen
@@ -559,6 +572,7 @@ final class SettingsManager: ObservableObject {
         keepNowPlayingAwake = defaults.bool(forKey: Keys.keepNowPlayingAwake)
         mixWithOtherApps = defaults.bool(forKey: Keys.mixWithOtherApps)
         shakeToRotate = defaults.bool(forKey: Keys.shakeToRotate)
+        lockScreenLyrics = defaults.object(forKey: Keys.lockScreenLyrics) as? Bool ?? true
         #endif
         desktopLyricsCentered = defaults.object(forKey: Keys.desktopLyricsCentered) as? Bool ?? false
         wideCoverFlowEnabled = defaults.object(forKey: Keys.wideCoverFlowEnabled) as? Bool ?? true
