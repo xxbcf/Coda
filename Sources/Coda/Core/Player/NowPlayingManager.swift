@@ -188,12 +188,22 @@ final class NowPlayingManager {
     /// Puts the lyric line being sung right now into the title line, the way
     /// car head units and the lock screen show it. iOS exposes no scrolling
     /// lyric surface to third-party apps, so one line is the most there is.
+    /// The title line is taken by the lyric, so the second line carries
+    /// "song - artist" to keep the track identifiable.
     private func applyLockScreenLyric(at elapsed: TimeInterval) {
         #if os(iOS)
         let line = lockScreenLyricLine(at: elapsed)
         guard line != currentLyricLine else { return }
         currentLyricLine = line
-        info[MPMediaItemPropertyTitle] = line ?? baseTitle
+        if let line {
+            info[MPMediaItemPropertyTitle] = line
+            info[MPMediaItemPropertyArtist] = baseArtist.isEmpty
+                ? baseTitle
+                : "\(baseTitle) - \(baseArtist)"
+        } else {
+            info[MPMediaItemPropertyTitle] = baseTitle
+            info[MPMediaItemPropertyArtist] = baseArtist
+        }
         #endif
     }
 
@@ -219,6 +229,7 @@ final class NowPlayingManager {
         currentLyricLine = nil
         guard !baseTitle.isEmpty else { return }
         info[MPMediaItemPropertyTitle] = baseTitle
+        info[MPMediaItemPropertyArtist] = baseArtist
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
