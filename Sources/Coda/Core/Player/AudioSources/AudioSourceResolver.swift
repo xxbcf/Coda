@@ -467,9 +467,9 @@ enum QualityRace {
                 }
                 return .windowEnded
             }
-            defer { group.cancelAll() }
 
             var answers: [Answer<T>?] = Array(repeating: nil, count: entries.count)
+            var winner: Int?
             var remaining = entries.count
             var best: (index: Int, rank: Int)?
             var windowEnded = false
@@ -486,7 +486,7 @@ enum QualityRace {
                     if let catchUp, index < catchUp.lead { leadAnswered += 1 }
                     if case .found(let value, let served) = answer {
                         let slow = isSlow?(value) == true
-                        if goal.meets(served), !slow { return (index, answers) }
+                        if goal.meets(served), !slow { winner = index; break }
                         // Only reached with the spatial mix wanted, or for a
                         // slow answer: one meeting the goal, then the tier,
                         // outranks every other one; a quick one beats a slow
@@ -514,7 +514,7 @@ enum QualityRace {
                 case .hedge(let round):
                     startNext = round == hedgeRound ? 1 : 0
                 }
-                if graceEnded, let best, best.rank >= 200 { return (best.index, answers) }
+                if graceEnded, let best, best.rank >= 200 { winner = best.index; break }
                 if let catchUp, !caughtUp, best != nil, leadAnswered >= min(catchUp.lead, entries.count) {
                     caughtUp = true
                     deadline.pull(to: ContinuousClock.now + .seconds(max(0, catchUp.seconds)))
@@ -533,10 +533,15 @@ enum QualityRace {
                         }
                     }
                 }
-                if let best, windowEnded || remaining == 0 { return (best.index, answers) }
+                if let best, windowEnded || remaining == 0 { winner = best.index; break }
                 if remaining == 0 { break }
             }
-            return (best?.index, answers)
+            // Cancel first, then wait for every child while the group is still
+            // alive: leaving the scope with children in flight asks the runtime
+            // to tear the group down around tasks that are still completing.
+            group.cancelAll()
+            for await _ in group {}
+            return (winner, answers)
         }
     }
 }
