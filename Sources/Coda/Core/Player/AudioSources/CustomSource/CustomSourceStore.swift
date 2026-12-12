@@ -30,35 +30,6 @@ struct CustomSource: Codable, Identifiable, Hashable, Sendable {
 final class CustomSourceStore: ObservableObject {
     static let shared = CustomSourceStore()
 
-    /// How many scripts build their JavaScript VM at once. Each script gets
-    /// its own VM, and three or more of those started together take the whole
-    /// app down inside the task group that collects the loads, so the store
-    /// lets two in and makes the rest wait.
-    private actor LoadSlots {
-        private var free: Int
-        private var waiting: [CheckedContinuation<Void, Never>] = []
-
-        init(_ count: Int) { free = count }
-
-        func acquire() async {
-            if free > 0 {
-                free -= 1
-                return
-            }
-            await withCheckedContinuation { waiting.append($0) }
-        }
-
-        func release() {
-            if waiting.isEmpty {
-                free += 1
-            } else {
-                waiting.removeFirst().resume()
-            }
-        }
-    }
-
-    private static let loadSlots = LoadSlots(2)
-
     enum Status: Equatable {
         case idle
         case loading
@@ -222,18 +193,10 @@ final class CustomSourceStore: ObservableObject {
 
     /// Loads every enabled script so the settings page can show what each offers.
     func loadEnabled() async {
-        // Two at a time: each load builds a JavaScript VM, and three or more
-        // started together take the app down (see `CustomAudioSource.prepare`).
-        let pending = enabledSources.filter { runtimes[$0.id] == nil && loading[$0.id] == nil }
-        var index = 0
-        while index < pending.count {
-            let batch = Array(pending[index..<min(index + 2, pending.count)])
-            await withTaskGroup(of: Void.self) { group in
-                for source in batch {
-                    group.addTask { _ = try? await self.capabilities(of: source.id) }
-                }
+        await withTaskGroup(of: Void.self) { group in
+            for source in enabledSources where runtimes[source.id] == nil && loading[source.id] == nil {
+                group.addTask { _ = try? await self.capabilities(of: source.id) }
             }
-            index += 2
         }
     }
 
@@ -297,16 +260,8 @@ final class CustomSourceStore: ObservableObject {
 
     private func load(_ source: CustomSource, into runtime: LXScriptRuntime, token: UUID) async throws -> LXScriptRuntime.Capabilities {
         let id = source.id
-        await Self.loadSlots.acquire()
-        var outcome: Result<LXScriptRuntime.Capabilities, Error>
         do {
-            outcome = .success(try await runtime.load(script: source.script, info: source.info))
-        } catch {
-            outcome = .failure(error)
-        }
-        await Self.loadSlots.release()
-        do {
-            let capabilities = try outcome.get()
+            let capabilities = try await runtime.load(script: source.script, info: source.info)
             // A newer import, reload or removal replaced this load while it ran.
             guard loading[id]?.token == token else { throw LXScriptRuntime.RuntimeError.notLoaded }
             loading[id] = nil
