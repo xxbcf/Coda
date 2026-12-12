@@ -159,6 +159,19 @@ enum PlaybackSourceResolver {
         case .custom:
             // An encrypted file arrives decrypted (`AudioSourceResolver`).
             resolution = await resolveCustom(track, excluding: excluded, wanted: wanted)
+            // Custom sources can all stop answering (a plugin that wants a
+            // fresh login, an endpoint that went away). Failing every track
+            // leaves the player with nothing to play, so ask the platforms
+            // before giving up on the song.
+            if resolution.url == nil, resolution.external == nil, !Task.isCancelled {
+                PlaybackDiagnostics.note("  custom mode had no answer, asking the platforms")
+                var fallback = await resolveRace(track, official: known,
+                                                 excluding: excluded.union([.custom]),
+                                                 purpose: purpose, goal: goal)
+                fallback.failure.sources = resolution.failure.sources + fallback.failure.sources
+                fallback.attemptedSources.formUnion(resolution.attemptedSources)
+                resolution = fallback
+            }
         case .official:
             resolution = await resolveRace(track, official: known, excluding: excluded.union([.custom]),
                                            purpose: purpose, goal: goal)
