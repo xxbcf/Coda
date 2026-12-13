@@ -217,6 +217,14 @@ private struct GeneralSettingsPage: View {
                 if UIDevice.current.userInterfaceIdiom == .phone {
                     toggle("摇一摇切换横竖屏", detail: "开启系统竖排方向锁定时也可切换", isOn: $settings.shakeToRotate)
                 }
+                toggle("锁屏歌词", detail: "把当前歌词显示在锁屏和车载屏幕上，第二行为「歌名 - 歌手」", isOn: $settings.lockScreenLyrics)
+                toggle("锁屏实时活动", detail: "在锁屏和灵动岛显示一张小卡片，点击卡片可打开 Coda", isOn: $settings.lyricsLiveActivity)
+                if settings.lyricsLiveActivity {
+                    TextField("右侧文字", text: $settings.liveActivityText)
+                    Text("卡片左侧固定为音符图标，右侧显示这段文字")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .settingsPageTitle("通用")
