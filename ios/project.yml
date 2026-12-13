@@ -64,6 +64,8 @@ targets:
         product: CodaCore
     settings:
       base:
+        PRODUCT_NAME: CodaLyricsWidget
+        PRODUCT_MODULE_NAME: CodaLyricsWidget
         PRODUCT_BUNDLE_IDENTIFIER: $(CODA_BUNDLE_IDENTIFIER).widget
         INFOPLIST_FILE: ../Sources/CodaLyricsWidget/Info.plist
         GENERATE_INFOPLIST_FILE: NO
