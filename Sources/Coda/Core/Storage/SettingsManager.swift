@@ -238,8 +238,11 @@ final class SettingsManager: ObservableObject {
         #if os(macOS)
         static let outputDevice = "settings.outputDeviceUID"
         #endif
+        static let lockScreenLyrics = "settings.lockScreenLyrics"
         #if os(iOS)
         static let keepNowPlayingAwake = "settings.keepNowPlayingAwake"
+        static let lyricsLiveActivity = "settings.lyricsLiveActivity"
+        static let liveActivityText = "settings.liveActivityText"
         static let mixWithOtherApps = "settings.mixWithOtherApps"
         static let shakeToRotate = "settings.shakeToRotate"
         #endif
@@ -459,7 +462,39 @@ final class SettingsManager: ObservableObject {
     }
     #endif
 
+    /// Rewrites the system now-playing title with the current lyric line; the
+    /// second line keeps "song - artist".
+    @Published var lockScreenLyrics: Bool {
+        didSet {
+            RunLog.setting("锁屏歌词", oldValue, lockScreenLyrics)
+            UserDefaults.standard.set(lockScreenLyrics, forKey: Keys.lockScreenLyrics)
+            if !lockScreenLyrics { NowPlayingManager.shared.clearLockScreenLyric() }
+        }
+    }
+
     #if os(iOS)
+    /// Shows the lock-screen / Dynamic Island card. Separate from
+    /// `lockScreenLyrics`, which rewrites the system now-playing text.
+    @Published var lyricsLiveActivity: Bool {
+        didSet {
+            RunLog.setting("锁屏实时活动", oldValue, lyricsLiveActivity)
+            UserDefaults.standard.set(lyricsLiveActivity, forKey: Keys.lyricsLiveActivity)
+            if !lyricsLiveActivity {
+                if #available(iOS 16.2, *) { LyricsLiveActivity.end() }
+            }
+        }
+    }
+
+    /// Text on the right side of the Live Activity card.
+    @Published var liveActivityText: String {
+        didSet {
+            UserDefaults.standard.set(liveActivityText, forKey: Keys.liveActivityText)
+            if #available(iOS 16.2, *) {
+                LyricsLiveActivity.refresh(isPlaying: PlayerService.shared.isPlaying)
+            }
+        }
+    }
+
     /// Keep the screen from auto-locking while the now-playing page is shown.
     @Published var keepNowPlayingAwake: Bool {
         didSet { RunLog.setting("播放页常亮", oldValue, keepNowPlayingAwake); UserDefaults.standard.set(keepNowPlayingAwake, forKey: Keys.keepNowPlayingAwake) }
@@ -555,8 +590,11 @@ final class SettingsManager: ObservableObject {
         #if os(macOS)
         outputDeviceUID = defaults.string(forKey: Keys.outputDevice) ?? ""
         #endif
+        lockScreenLyrics = defaults.bool(forKey: Keys.lockScreenLyrics)
         #if os(iOS)
         keepNowPlayingAwake = defaults.bool(forKey: Keys.keepNowPlayingAwake)
+        lyricsLiveActivity = defaults.bool(forKey: Keys.lyricsLiveActivity)
+        liveActivityText = defaults.string(forKey: Keys.liveActivityText) ?? "Coda"
         mixWithOtherApps = defaults.bool(forKey: Keys.mixWithOtherApps)
         shakeToRotate = defaults.bool(forKey: Keys.shakeToRotate)
         #endif
