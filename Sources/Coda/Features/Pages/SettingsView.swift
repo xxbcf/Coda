@@ -39,6 +39,24 @@ struct SettingsView: View {
 
     private var settingsForm: some View {
         SettingsPageForm {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Coda-AutoPlay")
+                        .font(.largeTitle.bold())
+                    Text("基于 Coda 二次修改，配合快捷指令自动化连接车载蓝牙 / CarPlay 实现自动播放。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Text("灵动岛 / 锁屏实时活动点击直接进入 Coda 软件。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Link("GitHub仓库：https://github.com/xxbcf/Coda",
+                         destination: URL(string: "https://github.com/xxbcf/Coda")!)
+                        .font(.footnote)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
+            }
+
             MusicAccountsSection(presentation: accountsPresentation)
 
             Section {
