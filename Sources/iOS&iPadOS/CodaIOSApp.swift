@@ -96,6 +96,51 @@ struct CodaPlayPauseIntent: AudioPlaybackIntent {
     }
 }
 
+struct CodaPlayLikedIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "播放我喜欢的音乐"
+    static let description = IntentDescription("不打开 Coda，直接在后台播放「我喜欢的音乐」整个列表。")
+    static let openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        do {
+            try await CodaIntentBridge.playLikedSongs()
+            return .result(dialog: "正在播放我喜欢的音乐")
+        } catch {
+            return .result(dialog: "\(error.localizedDescription)")
+        }
+    }
+}
+
+struct CodaPlayDailyIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "播放每日推荐"
+    static let description = IntentDescription("不打开 Coda，直接在后台播放今天的「每日推荐」。")
+    static let openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        do {
+            try await CodaIntentBridge.playDailySongs()
+            return .result(dialog: "正在播放每日推荐")
+        } catch {
+            return .result(dialog: "\(error.localizedDescription)")
+        }
+    }
+}
+
+struct CodaPlayRadioIntent: AudioPlaybackIntent {
+    static let title: LocalizedStringResource = "播放猜你喜欢"
+    static let description = IntentDescription("不打开 Coda，直接在后台开始「猜你喜欢」：按听过的歌一直推荐下去（私人漫游）。")
+    static let openAppWhenRun: Bool = false
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        do {
+            try await CodaIntentBridge.playRadio()
+            return .result(dialog: "正在播放猜你喜欢")
+        } catch {
+            return .result(dialog: "\(error.localizedDescription)")
+        }
+    }
+}
+
 struct CodaAppShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: CodaPlayIntent(), phrases: ["用 \(.applicationName) 播放"],
@@ -104,5 +149,11 @@ struct CodaAppShortcuts: AppShortcutsProvider {
                     shortTitle: "暂停", systemImageName: "pause.fill")
         AppShortcut(intent: CodaPlayPauseIntent(), phrases: ["用 \(.applicationName) 播放暂停"],
                     shortTitle: "播放/暂停", systemImageName: "playpause.fill")
+        AppShortcut(intent: CodaPlayLikedIntent(), phrases: ["用 \(.applicationName) 播放我喜欢的音乐"],
+                    shortTitle: "我喜欢的音乐", systemImageName: "heart.fill")
+        AppShortcut(intent: CodaPlayDailyIntent(), phrases: ["用 \(.applicationName) 播放每日推荐"],
+                    shortTitle: "每日推荐", systemImageName: "calendar")
+        AppShortcut(intent: CodaPlayRadioIntent(), phrases: ["用 \(.applicationName) 播放猜你喜欢"],
+                    shortTitle: "猜你喜欢", systemImageName: "sparkles")
     }
 }
