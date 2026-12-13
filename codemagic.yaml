@@ -6,15 +6,23 @@ workflows:
     environment:
       xcode: latest
       vars:
-        XCODE_PROJECT: "ios/CodaIOS.xcodeproj"
-        XCODE_SCHEME: "CodaIOS"
+        SCHEME: CodaIOS
+        BUNDLE_ID: wow.caicai.coda
     scripts:
-      - name: Build unsigned device app
+      - name: Install XcodeGen
         script: |
-          set -o pipefail
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          cd ios
+          xcodegen generate
+          ls -d CodaIOS.xcodeproj
+      - name: Build unsigned app
+        script: |
+          set -e
           xcodebuild \
-            -project "$XCODE_PROJECT" \
-            -scheme "$XCODE_SCHEME" \
+            -project ios/CodaIOS.xcodeproj \
+            -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
@@ -22,19 +30,16 @@ workflows:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build | tee xcodebuild.log | tail -n 80
-      - name: Package unsigned IPA
+            build
+      - name: Package IPA
         script: |
           set -e
-          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
-          echo "app bundle: $APP"
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          echo "App: $APP_PATH"
           rm -rf Payload Coda-unsigned.ipa
           mkdir -p Payload
-          cp -R "$APP" Payload/
-          # Self-signing tools re-sign the bundle; a valid Payload folder is all
-          # an unsigned IPA needs to be.
-          zip -qry Coda-unsigned.ipa Payload
+          cp -R "$APP_PATH" Payload/
+          /usr/bin/zip -qry Coda-unsigned.ipa Payload
           ls -lh Coda-unsigned.ipa
     artifacts:
       - Coda-unsigned.ipa
-      - xcodebuild.log
